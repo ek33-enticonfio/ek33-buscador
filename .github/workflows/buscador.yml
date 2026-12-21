@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       paso:
-        description: "Paso a correr (todo, sitemap, catalogo, amazon, keepa)"
+        description: "Paso a correr (todo, sitemap, catalogo, amazon, keepa, prueba_amazon)"
         default: "todo"
       max:
         description: "Maximo de paginas/productos (vacio = lo normal)"
@@ -44,12 +44,17 @@ jobs:
         run: |
           if [ "$(date -u +%u)" = "1" ]; then python -m buscador.main sitemap --tienda "Valley Vet"; fi
 
+      - name: Prueba de conexion con Amazon
+        if: github.event_name == 'workflow_dispatch' && inputs.paso == 'prueba_amazon'
+        run: python -m buscador.main prueba_amazon
+
       - name: Sitemap manual
         if: github.event_name == 'workflow_dispatch' && inputs.paso == 'sitemap'
         run: python -m buscador.main sitemap --tienda "Valley Vet"
 
       - name: Catalogo de Valley Vet
         if: github.event_name == 'schedule' || inputs.paso == 'todo' || inputs.paso == 'catalogo'
+        continue-on-error: true
         run: python -m buscador.main catalogo --tienda "Valley Vet" ${{ inputs.max && format('--max {0}', inputs.max) || '' }}
 
       - name: Primer filtro (Amazon SP-API)

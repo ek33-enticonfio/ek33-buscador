@@ -188,17 +188,32 @@ def cmd_keepa(db: DB, maximo: int) -> None:
     print(f"Keepa: {len(finalistas)} finalistas, {ganadores} ganadores. Tokens: {kp.tokens_restantes}")
 
 
+def cmd_prueba_amazon(asin: str) -> None:
+    """Prueba de conexion con SP-API (solo lectura) sobre un ASIN."""
+    from .amazon import SPAPI
+    api = SPAPI()
+    ofe = api.ofertas(asin)
+    print("Ofertas:", ofe)
+    if ofe["buy_box"]:
+        print("Comisiones:", api.comisiones(asin, ofe["buy_box"]))
+    print("Restriccion EK33:", api.restriccion(asin))
+
+
 def _f(v):
     return float(v) if v is not None else None
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="buscador")
-    ap.add_argument("paso", choices=["sitemap", "catalogo", "zoro", "amazon", "keepa"])
+    ap.add_argument("paso", choices=["sitemap", "catalogo", "zoro", "amazon", "keepa", "prueba_amazon"])
     ap.add_argument("--tienda", default="Valley Vet")
     ap.add_argument("--max", type=int, default=None)
     ap.add_argument("--archivo")
+    ap.add_argument("--asin", default="B084X5V8RR")
     a = ap.parse_args(argv)
+    if a.paso == "prueba_amazon":
+        cmd_prueba_amazon(a.asin)
+        return 0
     db = DB()
     if a.paso == "sitemap":
         cmd_sitemap(db, a.tienda)
