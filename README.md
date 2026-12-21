@@ -34,7 +34,7 @@ Los pega Orlando. Nunca van en el código ni en el chat.
 
 ## Base de datos
 
-Correr en el editor SQL de Supabase, en orden: `db/schema.sql`, `db/002_cola_y_tiendas.sql`.
+Correr en el editor SQL de Supabase, en orden: `db/schema.sql`, `db/002_cola_y_tiendas.sql`, `db/003_permisos_service_role.sql`.
 
 ## Pruebas
 
