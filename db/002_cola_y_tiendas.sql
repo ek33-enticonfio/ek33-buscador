@@ -29,7 +29,7 @@ update tiendas set notas = 'Fase 1. Solo por archivo de afiliados (CJ). La web t
 alter table amazon_productos add column if not exists comision numeric(10,2);
 
 -- Vista para revisar rapido lo que va llegando
-create or replace view resumen_tiendas as
+create or replace view resumen_tiendas with (security_invoker = true) as
 select t.nombre,
        count(distinct p.id)                                   as productos,
        count(distinct p.id) filter (where p.upc is not null)  as con_upc,
