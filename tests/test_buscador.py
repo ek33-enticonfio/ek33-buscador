@@ -1,0 +1,100 @@
+import gzip
+
+from buscador.reglas import Candidato, costo_total, evaluar, pasa_primer_filtro
+from buscador.textos import es_comida_o_medicina, limpiar_upc, unidades_en_titulo, upc_12
+from buscador.tiendas import valleyvet, zoro
+
+
+def bueno(**kw):
+    base = dict(precio_tienda=20.0, envio_tienda=0, cobra_impuesto=True, unidades_tienda=1,
+                buy_box=45.0, comision=6.75, tarifa_fba=5.50, peso_lb=1.0, unidades_amazon=1,
+                vendedores=6, bb_promedio_90=44.0, amazon_bb_pct_90=0.0, ventas_mes=120)
+    base.update(kw)
+    return Candidato(**base)
+
+
+def test_costo_total_formula():
+    # 20 + 7 % impuesto (1.40) + 1 lb x 0.50 + prep 0.30 = 22.20
+    assert costo_total(bueno()) == 22.20
+
+
+def test_ganador_pasa():
+    r = evaluar(bueno())
+    assert r.pasa, r.motivos
+    assert r.ganancia == round(45 - 6.75 - 5.50 - 22.20, 2)  # 10.55
+    assert r.roi > 0.20
+    assert r.puntaje == round(r.ganancia * 120 / 6, 2)
+
+
+def test_filtros_descartan():
+    assert not evaluar(bueno(buy_box=36.0)).pasa                    # ganancia < 6
+    assert not evaluar(bueno(ventas_mes=20)).pasa                   # pocas ventas
+    assert not evaluar(bueno(amazon_bb_pct_90=0.5)).pasa            # Amazon domina
+    assert not evaluar(bueno(vendedores=2)).pasa                    # muy pocos vendedores
+    assert not evaluar(bueno(vendedores=40)).pasa                   # demasiados
+    assert not evaluar(bueno(bb_promedio_90=30.0)).pasa             # Buy Box inflado
+    assert not evaluar(bueno(es_comida_o_medicina=True)).pasa
+
+
+def test_riesgos_no_descartan():
+    r = evaluar(bueno(precio_tienda=20.0, buy_box=60.0, bb_promedio_90=58.0, es_hazmat=True))
+    assert r.pasa
+    assert "hazmat" in r.riesgos and "precio fuera de Amazon" in r.riesgos
+
+
+def test_paquete_distinto_sube_costo():
+    # Amazon vende paquete de 6, la tienda de 1: hay que comprar 6
+    assert costo_total(bueno(unidades_amazon=6)) > 6 * 20
+
+
+def test_primer_filtro_sin_keepa():
+    assert pasa_primer_filtro(bueno(ventas_mes=None, amazon_bb_pct_90=None, bb_promedio_90=None))
+    assert not pasa_primer_filtro(bueno(buy_box=30.0))
+
+
+def test_textos():
+    assert limpiar_upc("0 12345-67890 5") == "12345678905"
+    assert upc_12("12345678905") == "012345678905"
+    assert limpiar_upc("abc") is None
+    assert unidades_en_titulo("Fly Mask, Pack of 6") == 6
+    assert unidades_en_titulo("Hoof Pick 12-Pack") == 12
+    assert unidades_en_titulo("Grooming Brush") is None
+    assert es_comida_o_medicina("Ivermectin Paste Dewormer")
+    assert not es_comida_o_medicina("Horse Grooming Brush Set")
+
+
+HTML_VV = """
+<html><head>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Product",
+ "name":"Professional's Choice Grooming Brush","sku":"VV-12345","mpn":"PC-GB1",
+ "gtin12":"012345678905","brand":{"@type":"Brand","name":"Professional's Choice"},
+ "offers":{"@type":"Offer","price":"14.99","priceCurrency":"USD",
+ "availability":"https://schema.org/InStock"}}</script></head>
+<body><nav class="breadcrumbs"><a>Home</a><a>Horse</a><a>Grooming</a></nav>
+<h1>Professional's Choice Grooming Brush</h1></body></html>"""
+
+
+def test_valleyvet_lee_producto():
+    p = valleyvet.leer_producto(HTML_VV, "https://www.valleyvet.com/p/grooming-brush")
+    assert p["upc"] == "12345678905"
+    assert p["precio"] == 14.99
+    assert p["marca"] == "Professional's Choice"
+    assert p["sku_tienda"] == "VV-12345"
+    assert p["en_stock"] is True
+    assert p["categoria"] == "Horse > Grooming"
+
+
+def test_valleyvet_respeta_robots():
+    assert not valleyvet.permitido("https://www.valleyvet.com/cart.php")
+    assert not valleyvet.permitido("https://www.valleyvet.com/search.php?q=x")
+    assert valleyvet.permitido("https://www.valleyvet.com/grooming-brush/")
+
+
+def test_zoro_lee_archivo_cj():
+    csv_txt = ("ID\tTITLE\tLINK\tPRICE\tSALE_PRICE\tBRAND\tGTIN\tMPN\tAVAILABILITY\n"
+               "G123\tDEWALT Drill Bit Set, 14 pc\thttps://www.zoro.com/i/G123/\t29.99 USD\t\tDEWALT\t028877123456\tDW1354\tin stock\n")
+    filas = list(zoro.leer_archivo(gzip.compress(csv_txt.encode())))
+    assert len(filas) == 1
+    f = filas[0]
+    assert f["precio"] == 29.99 and f["marca"] == "DEWALT" and f["upc"] == "28877123456"
+    assert f["unidades_paquete"] == 14 and f["en_stock"] is True

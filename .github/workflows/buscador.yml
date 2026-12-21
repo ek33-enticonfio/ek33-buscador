@@ -1,0 +1,61 @@
+name: EK33 Buscador (noche)
+
+# Lunes a sabado. Panama = UTC-5: 1:00 a. m. Panama = 06:00 UTC.
+# Los domingos no se trabaja (regla de Orlando).
+on:
+  schedule:
+    - cron: "0 6 * * 1-6"
+  workflow_dispatch:
+    inputs:
+      paso:
+        description: "Paso a correr (todo, sitemap, catalogo, amazon, keepa)"
+        default: "todo"
+      max:
+        description: "Maximo de paginas/productos (vacio = lo normal)"
+        default: ""
+
+concurrency:
+  group: buscador
+  cancel-in-progress: false
+
+jobs:
+  buscador:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      SPAPI_CLIENT_ID: ${{ secrets.SPAPI_CLIENT_ID }}
+      SPAPI_CLIENT_SECRET: ${{ secrets.SPAPI_CLIENT_SECRET }}
+      SPAPI_REFRESH_TOKEN: ${{ secrets.SPAPI_REFRESH_TOKEN }}
+      SPAPI_SELLER_ID: ${{ secrets.SPAPI_SELLER_ID }}
+      KEEPA_API_KEY: ${{ secrets.KEEPA_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+
+      - name: Sitemap de Valley Vet (lunes)
+        if: github.event_name == 'schedule'
+        run: |
+          if [ "$(date -u +%u)" = "1" ]; then python -m buscador.main sitemap --tienda "Valley Vet"; fi
+
+      - name: Sitemap manual
+        if: github.event_name == 'workflow_dispatch' && inputs.paso == 'sitemap'
+        run: python -m buscador.main sitemap --tienda "Valley Vet"
+
+      - name: Catalogo de Valley Vet
+        if: github.event_name == 'schedule' || inputs.paso == 'todo' || inputs.paso == 'catalogo'
+        run: python -m buscador.main catalogo --tienda "Valley Vet" ${{ inputs.max && format('--max {0}', inputs.max) || '' }}
+
+      - name: Primer filtro (Amazon SP-API)
+        if: (github.event_name == 'schedule' || inputs.paso == 'todo' || inputs.paso == 'amazon') && env.SPAPI_REFRESH_TOKEN != ''
+        run: python -m buscador.main amazon
+
+      - name: Segundo filtro (Keepa) y ganadores
+        if: (github.event_name == 'schedule' || inputs.paso == 'todo' || inputs.paso == 'keepa') && env.KEEPA_API_KEY != ''
+        run: python -m buscador.main keepa
