@@ -60,7 +60,8 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip }
       - run: pip install -r requirements.txt
-      - run: python -m buscador.main catalogo --tienda "${{ matrix.tienda }}" ${{ inputs.max && format('--max {0}', inputs.max) || '' }}
+      # Seguro: si el repositorio sigue privado (minutos limitados), solo 150 paginas por tienda
+      - run: python -m buscador.main catalogo --tienda "${{ matrix.tienda }}" ${{ inputs.max && format('--max {0}', inputs.max) || (github.event.repository.private && '--max 150' || '') }}
 
   amazon:
     needs: catalogo
