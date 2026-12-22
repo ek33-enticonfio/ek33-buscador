@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       paso:
-        description: "Paso a correr (todo, sitemap, catalogo, amazon, keepa, prueba_amazon)"
+        description: "Paso a correr (todo, sitemap, catalogo, amazon, keepa, prueba_amazon, sondeo)"
         default: "todo"
       max:
         description: "Maximo de paginas/productos (vacio = lo normal)"
@@ -43,6 +43,10 @@ jobs:
         if: github.event_name == 'schedule'
         run: |
           if [ "$(date -u +%u)" = "1" ]; then python -m buscador.main sitemap --tienda "Valley Vet"; fi
+
+      - name: Sondeo de tiendas (quien deja leer su catalogo)
+        if: github.event_name == 'workflow_dispatch' && inputs.paso == 'sondeo'
+        run: python -m buscador.sondeo
 
       - name: Prueba de conexion con Amazon
         if: github.event_name == 'workflow_dispatch' && inputs.paso == 'prueba_amazon'
