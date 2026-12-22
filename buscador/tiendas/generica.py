@@ -30,7 +30,8 @@ from ..textos import limpiar_upc, unidades_en_titulo
 
 _NS = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
 _NO_PRODUCTO = ("/category", "/categories", "/c/", "/brand", "/brands", "/blog", "/search",
-                "/cart", "/account", "/login", "/pages/", "/collections/", "/help", "/about")
+                "/cart", "/account", "/login", "/pages/", "/collections/", "/help", "/about",
+                "/store-", "/stores/", "/locations", "/careers", "/contact")
 
 
 class Bloqueado(Exception):
