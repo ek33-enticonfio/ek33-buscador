@@ -78,16 +78,33 @@ class SPAPI:
     def ofertas(self, asin: str) -> dict:
         j = self._call("GET", f"/products/pricing/v0/items/{asin}/offers", pausa=2.1, params={
             "MarketplaceId": config.MARKETPLACE_ID, "ItemCondition": "New"})
-        p = j.get("payload", {})
-        resumen = p.get("Summary", {})
-        bb = None
-        for b in resumen.get("BuyBoxPrices", []) or []:
-            if b.get("condition", "").lower() == "new":
-                bb = float(b["LandedPrice"]["Amount"])
-        vendedores = sum(n.get("OfferCount", 0) for n in resumen.get("NumberOfOffers", []) or []
-                         if n.get("condition", "").lower() == "new")
-        amazon_vende = any(o.get("SellerId") == "ATVPDKIKX0DER" for o in p.get("Offers", []) or [])
-        return {"buy_box": bb, "vendedores": vendedores or None, "amazon_vende": amazon_vende}
+        return _resumen_ofertas(j.get("payload", {}))
+
+    def ofertas_lote(self, asins: list[str]) -> dict[str, dict]:
+        """Hasta 20 ASIN por llamada (getItemOffersBatch, 1 llamada cada 10 s)."""
+        reqs = [{"uri": f"/products/pricing/v0/items/{a}/offers", "method": "GET",
+                 "MarketplaceId": config.MARKETPLACE_ID, "ItemCondition": "New"} for a in asins[:20]]
+        j = self._call("POST", "/batches/products/pricing/v0/itemOffers", pausa=10.5, json={"requests": reqs})
+        salida = {}
+        for r in j.get("responses", []) or []:
+            asin = (r.get("request") or {}).get("Asin") or ((r.get("body") or {}).get("payload") or {}).get("ASIN")
+            if asin and (r.get("status") or {}).get("statusCode") == 200:
+                salida[asin] = _resumen_ofertas((r.get("body") or {}).get("payload") or {})
+        return salida
+
+    def comisiones_lote(self, precios: dict[str, float]) -> dict[str, dict]:
+        """Hasta 20 ASIN por llamada (getMyFeesEstimates)."""
+        cuerpo = [{"IdType": "ASIN", "IdValue": a, "FeesEstimateRequest": {
+            "MarketplaceId": config.MARKETPLACE_ID, "IsAmazonFulfilled": True,
+            "PriceToEstimateFees": {"ListingPrice": {"CurrencyCode": "USD", "Amount": round(p, 2)}},
+            "Identifier": f"ek33-{a}"}} for a, p in list(precios.items())[:20]]
+        j = self._call("POST", "/products/fees/v0/feesEstimate", pausa=2.1, json=cuerpo)
+        salida = {}
+        for r in (j if isinstance(j, list) else []):
+            asin = (r.get("FeesEstimateIdentifier") or {}).get("IdValue")
+            if asin and r.get("Status") == "Success":
+                salida[asin] = _resumen_comisiones((r.get("FeesEstimate") or {}).get("FeeDetailList", []))
+        return salida
 
     def comisiones(self, asin: str, precio: float) -> dict:
         j = self._call("POST", f"/products/fees/v0/items/{asin}/feesEstimate", pausa=1.1, json={
@@ -99,16 +116,7 @@ class SPAPI:
             }})
         detalle = (j.get("payload", {}).get("FeesEstimateResult", {})
                    .get("FeesEstimate", {}).get("FeeDetailList", []))
-        comision = fba = 0.0
-        for d in detalle:
-            monto = float(d.get("FinalFee", {}).get("Amount", 0))
-            if d.get("FeeType") == "ReferralFee":
-                comision += monto
-            elif d.get("FeeType") in ("FBAFees", "FBAPerUnitFulfillmentFee"):
-                fba += monto
-            elif d.get("FeeType") == "VariableClosingFee":
-                comision += monto
-        return {"comision": round(comision, 2), "tarifa_fba": round(fba, 2)}
+        return _resumen_comisiones(detalle)
 
     # ---------------------------------------------------- restricciones
     def restriccion(self, asin: str) -> str:
@@ -119,6 +127,29 @@ class SPAPI:
             "asin": asin, "sellerId": config.SELLER_ID,
             "marketplaceIds": config.MARKETPLACE_ID, "conditionType": "new_new"})
         return "solicitar" if j.get("restrictions") else "si"
+
+
+def _resumen_ofertas(p: dict) -> dict:
+    resumen = p.get("Summary", {}) or {}
+    bb = None
+    for b in resumen.get("BuyBoxPrices", []) or []:
+        if b.get("condition", "").lower() == "new":
+            bb = float(b["LandedPrice"]["Amount"])
+    vendedores = sum(n.get("OfferCount", 0) for n in resumen.get("NumberOfOffers", []) or []
+                     if n.get("condition", "").lower() == "new")
+    amazon_vende = any(o.get("SellerId") == "ATVPDKIKX0DER" for o in p.get("Offers", []) or [])
+    return {"buy_box": bb, "vendedores": vendedores or None, "amazon_vende": amazon_vende}
+
+
+def _resumen_comisiones(detalle: list) -> dict:
+    comision = fba = 0.0
+    for d in detalle or []:
+        monto = float((d.get("FinalFee") or {}).get("Amount", 0) or 0)
+        if d.get("FeeType") in ("ReferralFee", "VariableClosingFee"):
+            comision += monto
+        elif d.get("FeeType") in ("FBAFees", "FBAPerUnitFulfillmentFee"):
+            fba += monto
+    return {"comision": round(comision, 2), "tarifa_fba": round(fba, 2)}
 
 
 def _resumen_catalogo(it: dict) -> dict:

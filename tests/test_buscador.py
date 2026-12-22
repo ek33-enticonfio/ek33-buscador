@@ -2,7 +2,7 @@ import gzip
 
 from buscador.reglas import Candidato, costo_total, evaluar, pasa_primer_filtro
 from buscador.textos import es_comida_o_medicina, limpiar_upc, unidades_en_titulo, upc_12
-from buscador.tiendas import valleyvet, zoro
+from buscador.tiendas import generica, zoro
 
 
 def bueno(**kw):
@@ -74,8 +74,8 @@ HTML_VV = """
 <h1>Professional's Choice Grooming Brush</h1></body></html>"""
 
 
-def test_valleyvet_lee_producto():
-    p = valleyvet.leer_producto(HTML_VV, "https://www.valleyvet.com/p/grooming-brush")
+def test_generica_lee_producto():
+    p = generica.leer_producto(HTML_VV, "https://www.jefferspet.com/p/grooming-brush")
     assert p["upc"] == "12345678905"
     assert p["precio"] == 14.99
     assert p["marca"] == "Professional's Choice"
@@ -84,10 +84,18 @@ def test_valleyvet_lee_producto():
     assert p["categoria"] == "Horse > Grooming"
 
 
-def test_valleyvet_respeta_robots():
-    assert not valleyvet.permitido("https://www.valleyvet.com/cart.php")
-    assert not valleyvet.permitido("https://www.valleyvet.com/search.php?q=x")
-    assert valleyvet.permitido("https://www.valleyvet.com/grooming-brush/")
+def test_generica_variantes_y_graph():
+    html = """<script type="application/ld+json">{"@graph":[{"@type":"WebPage"},
+    {"@type":"ProductGroup","name":"Creatine","hasVariant":[
+      {"@type":"Product","name":"Creatine 500g","sku":"CR500","gtin13":"0631656703344",
+       "brand":"Optimum Nutrition","offers":{"@type":"Offer","price":"29.99",
+       "availability":"https://schema.org/InStock"}}]}]}</script><h1>Creatine</h1>"""
+    p = generica.leer_producto(html, "https://www.bodybuilding.com/store/creatine")
+    assert p["precio"] == 29.99 and p["upc"] == "631656703344" and p["marca"] == "Optimum Nutrition"
+
+
+def test_generica_sin_precio_no_es_producto():
+    assert generica.leer_producto("<h1>Blog</h1>", "https://x.com/blog") is None
 
 
 def test_zoro_lee_archivo_cj():

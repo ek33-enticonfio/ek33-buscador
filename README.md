@@ -1,13 +1,17 @@
 # EK33 Buscador
 
+> Proyecto de prueba de EK33 International LLC. Los registros públicos de cada corrida solo muestran cantidades; los datos viven en una base privada.
+
 Busca productos en tiendas y los compara contra Amazon. Corre solo de lunes a
 sábado de madrugada (GitHub Actions) y guarda todo en Supabase.
 
 ## Cómo funciona
 
-1. **Catálogo de la tienda** (`buscador/tiendas/`): Valley Vet por sitemap (despacio,
-   respetando robots.txt); Zoro solo por el archivo de afiliados de CJ (su web tiene
-   protección anti-robots y no se lee).
+1. **Catálogo de la tienda** (`buscador/tiendas/generica.py`): tiendas con sitemap
+   público y datos de producto estándar (schema.org). Se respeta el robots.txt de cada
+   tienda, se va despacio y, si una tienda bloquea, se detiene. Tiendas activas (sondeo
+   del 21-dic): Acme Tools, Ohio Power Tool, Jeffers, Printed Solid, Vitacost, Swanson y
+   Bodybuilding.com. Zoro queda para su archivo de afiliados de CJ.
 2. **Primer filtro, Amazon SP-API** (`buscador/amazon.py`): ASIN por UPC, Buy Box,
    vendedores, comisión y FBA. Solo lectura.
 3. **Segundo filtro, Keepa** (`buscador/keepa.py`): historial de 90 días, solo para
@@ -34,7 +38,7 @@ Los pega Orlando. Nunca van en el código ni en el chat.
 
 ## Base de datos
 
-Correr en el editor SQL de Supabase, en orden: `db/schema.sql`, `db/002_cola_y_tiendas.sql`, `db/003_permisos_service_role.sql`.
+Correr en el editor SQL de Supabase, en orden: `db/schema.sql`, `db/002_cola_y_tiendas.sql`, `db/003_permisos_service_role.sql`, `db/004_siete_tiendas.sql`.
 
 ## Pruebas
 

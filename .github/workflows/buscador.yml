@@ -1,70 +1,90 @@
-name: EK33 Buscador (noche)
+name: EK33 Buscador
 
-# Lunes a sabado. Panama = UTC-5: 1:00 a. m. Panama = 06:00 UTC.
-# Los domingos no se trabaja (regla de Orlando).
+# Lunes a sabado (los domingos no se trabaja, regla de Orlando). Panama = UTC-5.
+#   06:00 UTC = 1:00 a. m. Panama: las 7 tiendas en paralelo y luego Amazon.
+#   cada 2 horas (minuto 30): Keepa revisa finalistas con los tokens que haya.
+# Los registros son publicos: el programa imprime solo cantidades.
 on:
   schedule:
     - cron: "0 6 * * 1-6"
+    - cron: "30 */2 * * 1-6"
   workflow_dispatch:
     inputs:
       paso:
-        description: "Paso a correr (todo, sitemap, catalogo, amazon, keepa, prueba_amazon, sondeo)"
+        description: "Paso: todo, catalogo, amazon, keepa, prueba_amazon, sondeo"
         default: "todo"
       max:
-        description: "Maximo de paginas/productos (vacio = lo normal)"
+        description: "Paginas por tienda (vacio = lo normal, 2500)"
         default: ""
 
 concurrency:
-  group: buscador
+  group: buscador-${{ github.event.schedule || inputs.paso }}
   cancel-in-progress: false
 
+env:
+  SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+  SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+  SPAPI_CLIENT_ID: ${{ secrets.SPAPI_CLIENT_ID }}
+  SPAPI_CLIENT_SECRET: ${{ secrets.SPAPI_CLIENT_SECRET }}
+  SPAPI_REFRESH_TOKEN: ${{ secrets.SPAPI_REFRESH_TOKEN }}
+  SPAPI_SELLER_ID: ${{ secrets.SPAPI_SELLER_ID }}
+  KEEPA_API_KEY: ${{ secrets.KEEPA_API_KEY }}
+
 jobs:
-  buscador:
+  pruebas:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
-    env:
-      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-      SPAPI_CLIENT_ID: ${{ secrets.SPAPI_CLIENT_ID }}
-      SPAPI_CLIENT_SECRET: ${{ secrets.SPAPI_CLIENT_SECRET }}
-      SPAPI_REFRESH_TOKEN: ${{ secrets.SPAPI_REFRESH_TOKEN }}
-      SPAPI_SELLER_ID: ${{ secrets.SPAPI_SELLER_ID }}
-      KEEPA_API_KEY: ${{ secrets.KEEPA_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
+        with: { python-version: "3.12", cache: pip }
       - run: pip install -r requirements.txt
       - run: python -m pytest -q
-
-      - name: Sitemap de Valley Vet (lunes)
-        if: github.event_name == 'schedule'
-        run: |
-          if [ "$(date -u +%u)" = "1" ]; then python -m buscador.main sitemap --tienda "Valley Vet"; fi
-
-      - name: Sondeo de tiendas (quien deja leer su catalogo)
-        if: github.event_name == 'workflow_dispatch' && inputs.paso == 'sondeo'
+      - name: Prueba de conexion con Amazon
+        if: inputs.paso == 'prueba_amazon'
+        run: python -m buscador.main prueba_amazon
+      - name: Sondeo de tiendas
+        if: inputs.paso == 'sondeo'
         run: python -m buscador.sondeo
 
-      - name: Prueba de conexion con Amazon
-        if: github.event_name == 'workflow_dispatch' && inputs.paso == 'prueba_amazon'
-        run: python -m buscador.main prueba_amazon
+  catalogo:
+    needs: pruebas
+    if: github.event.schedule == '0 6 * * 1-6' || inputs.paso == 'todo' || inputs.paso == 'catalogo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        tienda: ["Acme Tools", "Ohio Power Tool", "Jeffers", "Printed Solid", "Vitacost", "Swanson", "Bodybuilding.com"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: python -m buscador.main catalogo --tienda "${{ matrix.tienda }}" ${{ inputs.max && format('--max {0}', inputs.max) || '' }}
 
-      - name: Sitemap manual
-        if: github.event_name == 'workflow_dispatch' && inputs.paso == 'sitemap'
-        run: python -m buscador.main sitemap --tienda "Valley Vet"
+  amazon:
+    needs: catalogo
+    if: always() && (github.event.schedule == '0 6 * * 1-6' || inputs.paso == 'todo' || inputs.paso == 'amazon')
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: python -m buscador.main amazon
 
-      - name: Catalogo de Valley Vet
-        if: github.event_name == 'schedule' || inputs.paso == 'todo' || inputs.paso == 'catalogo'
-        continue-on-error: true
-        run: python -m buscador.main catalogo --tienda "Valley Vet" ${{ inputs.max && format('--max {0}', inputs.max) || '' }}
-
-      - name: Primer filtro (Amazon SP-API)
-        if: (github.event_name == 'schedule' || inputs.paso == 'todo' || inputs.paso == 'amazon') && env.SPAPI_REFRESH_TOKEN != ''
-        run: python -m buscador.main amazon
-
-      - name: Segundo filtro (Keepa) y ganadores
-        if: (github.event_name == 'schedule' || inputs.paso == 'todo' || inputs.paso == 'keepa') && env.KEEPA_API_KEY != ''
-        run: python -m buscador.main keepa
+  keepa:
+    needs: pruebas
+    if: github.event.schedule == '30 */2 * * 1-6' || inputs.paso == 'keepa'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - name: Keepa (solo si ya esta la llave)
+        run: |
+          if [ -z "$KEEPA_API_KEY" ]; then echo "Falta KEEPA_API_KEY: se salta Keepa"; exit 0; fi
+          python -m buscador.main keepa
