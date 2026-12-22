@@ -46,6 +46,8 @@ class Tienda:
         self.rp = robotparser.RobotFileParser()
         self.sitemap = sitemap
         self.pausa = config.SEGUNDOS_ENTRE_PAGINAS
+        self.descartes: dict[str, int] = {}
+        self.sitemaps_leidos = 0
         self._cargar_robots()
 
     # ------------------------------------------------------------ robots
@@ -53,6 +55,10 @@ class Tienda:
         r = self.s.get(self.base + "/robots.txt", timeout=30)
         if r.status_code in (403, 429, 503):
             raise Bloqueado(f"{r.status_code} en robots.txt")
+        final = urlparse(r.url)
+        if final.netloc and final.netloc != self.host:      # la tienda redirige a otro dominio suyo
+            self.base = f"{final.scheme}://{final.netloc}"
+            self.host = final.netloc
         texto = r.text if r.ok else ""
         self.rp.parse(texto.splitlines())
         demora = self.rp.crawl_delay(config.USER_AGENT) or self.rp.crawl_delay("*")
@@ -63,7 +69,9 @@ class Tienda:
             self.sitemap = encontrados[0] if encontrados else self.base + "/sitemap.xml"
 
     def permitido(self, url: str) -> bool:
-        return urlparse(url).netloc == self.host and self.rp.can_fetch(config.USER_AGENT, url)
+        host = urlparse(url).netloc
+        mismo = host == self.host or host.removeprefix("www.") == self.host.removeprefix("www.")
+        return mismo and self.rp.can_fetch(config.USER_AGENT, url)
 
     def _get(self, url: str) -> requests.Response:
         r = self.s.get(url, timeout=30)
@@ -86,6 +94,7 @@ class Tienda:
             if sm in vistos:
                 continue
             vistos.add(sm)
+            self.sitemaps_leidos += 1
             time.sleep(self.pausa)
             raiz = self._xml(self._get(sm).content)
             hijos = [e.text.strip() for e in raiz.findall("sm:sitemap/sm:loc", _NS) if e.text]
@@ -97,7 +106,13 @@ class Tienda:
                 continue
             for u in raiz.findall("sm:url", _NS):
                 loc = (u.findtext("sm:loc", default="", namespaces=_NS) or "").strip()
-                if loc and not any(k in loc.lower() for k in _NO_PRODUCTO) and self.permitido(loc):
+                if not loc:
+                    continue
+                if any(k in loc.lower() for k in _NO_PRODUCTO):
+                    self.descartes["no parece producto"] = self.descartes.get("no parece producto", 0) + 1
+                elif not self.permitido(loc):
+                    self.descartes["robots/dominio"] = self.descartes.get("robots/dominio", 0) + 1
+                else:
                     salida.append((loc, u.findtext("sm:lastmod", default=None, namespaces=_NS)))
         return salida[:limite]
 

@@ -20,6 +20,10 @@ from .reglas import Candidato, evaluar, pasa_primer_filtro
 from .textos import es_comida_o_medicina, es_hazmat, upc_12
 
 
+_COLS_AMAZON = ("asin", "upc", "titulo", "marca", "unidades_paquete", "categoria", "ranking", "peso_lb",
+                "buy_box", "vendedores", "amazon_vende", "comision", "tarifa_fba", "actualizado")
+
+
 def _hoy() -> str:
     return dt.date.today().isoformat()
 
@@ -70,7 +74,10 @@ def _lector(tienda: dict):
 
 def cmd_sitemap(db: DB, nombre: str) -> int:
     tienda = db.tienda(nombre)
-    urls = _lector(tienda).urls_de_productos()
+    lector = _lector(tienda)
+    urls = lector.urls_de_productos()
+    print(f"{nombre}: sitio {lector.base}, sitemap {lector.sitemap}, {lector.sitemaps_leidos} sitemaps leidos, "
+          f"descartes {lector.descartes}")
     for i in range(0, len(urls), 500):
         db.upsert("cola_urls", [{"tienda_id": tienda["id"], "url": u, "lastmod": lm}
                                 for u, lm in urls[i:i + 500]],
@@ -93,9 +100,11 @@ def cmd_catalogo(db: DB, nombre: str, maximo: int | None) -> None:
             cmd_sitemap(db, nombre)
         cola = db.select("cola_urls", {"tienda_id": f"eq.{tienda['id']}", "select": "url",
                                        "order": "ultima_visita.asc.nullsfirst", "limit": n})
-        lote = []
+        lote, muestras_no_producto = [], []
         for url, prod, err in lector.leer_paginas([c["url"] for c in cola]):
             revisados += 1
+            if not err and not prod and len(muestras_no_producto) < 3:
+                muestras_no_producto.append(url)
             db.update("cola_urls", {"tienda_id": f"eq.{tienda['id']}", "url": f"eq.{url}"},
                       {"ultima_visita": _ahora(), "estado": "error" if err else ("ok" if prod else "no_producto")})
             if err:
@@ -106,6 +115,8 @@ def cmd_catalogo(db: DB, nombre: str, maximo: int | None) -> None:
                 guardados += guardar_productos(db, tienda, lote)
                 lote = []
         guardados += guardar_productos(db, tienda, lote)
+        if muestras_no_producto:
+            print(f"{nombre}: ejemplos de paginas sin datos de producto: {muestras_no_producto}")
     except Bloqueado as e:
         errores.append(f"BLOQUEADO, se detuvo: {e}")
     finally:
@@ -148,7 +159,8 @@ def cmd_amazon(db: DB, maximo: int) -> None:
                 asins_nuevos[item["asin"]] = {**item, "upc": p["upc"]}
                 paquete_ok = None if item.get("unidades_paquete") is None else \
                     item["unidades_paquete"] == (p.get("unidades_paquete") or 1)
-                db.upsert("amazon_productos", {**item, "upc": p["upc"], "actualizado": _ahora()},
+                fila = {**item, "upc": p["upc"], "actualizado": _ahora()}
+                db.upsert("amazon_productos", {k: fila[k] for k in _COLS_AMAZON if k in fila},
                           on_conflict="asin", devolver=False)
                 db.upsert("coincidencias", {"producto_tienda_id": p["id"], "asin": item["asin"],
                           "metodo": "upc", "paquete_ok": paquete_ok},
@@ -171,7 +183,8 @@ def cmd_amazon(db: DB, maximo: int) -> None:
         for a in lote:
             if a in ofertas:
                 con_precio += 1 if ofertas[a].get("buy_box") else 0
-                filas.append({**asins_nuevos[a], **ofertas[a], **fees.get(a, {}), "actualizado": _ahora()})
+                fila = {**asins_nuevos[a], **ofertas[a], **fees.get(a, {}), "actualizado": _ahora()}
+                filas.append({k: fila.get(k) for k in _COLS_AMAZON})   # mismas columnas en todo el lote
         db.upsert("amazon_productos", filas, on_conflict="asin", devolver=False)
     print(f"Amazon: {len(pendientes)} productos buscados por UPC, {encontrados_total} encontrados, "
           f"{con_precio} con Buy Box")
