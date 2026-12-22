@@ -20,6 +20,13 @@ class Keepa:
             raise RuntimeError("Falta KEEPA_API_KEY (GitHub Secrets)")
         self.tokens_restantes = None
 
+    def estado(self) -> int | None:
+        """Tokens disponibles (esta consulta no gasta tokens)."""
+        r = requests.get("https://api.keepa.com/token", params={"key": config.KEEPA_API_KEY}, timeout=30)
+        r.raise_for_status()
+        self.tokens_restantes = r.json().get("tokensLeft")
+        return self.tokens_restantes
+
     def producto(self, asin: str, espera_max: int = 900) -> dict | None:
         inicio = time.time()
         while True:

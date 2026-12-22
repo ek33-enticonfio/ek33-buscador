@@ -195,6 +195,7 @@ def cmd_keepa(db: DB, maximo: int) -> None:
     from .amazon import SPAPI
     from .keepa import Keepa
     kp, api = Keepa(), SPAPI()
+    print(f"Keepa: llave OK, {kp.estado()} tokens disponibles")
     filas = db.select("coincidencias", {"select": (
         "producto_tienda_id,asin,paquete_ok,"
         "productos_tienda(id,titulo,categoria,unidades_paquete,tienda_id,excluido,"
