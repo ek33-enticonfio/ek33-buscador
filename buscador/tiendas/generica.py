@@ -131,7 +131,10 @@ class Tienda:
                 if r.status_code >= 400:
                     yield url, None, str(r.status_code)
                 else:
-                    yield url, leer_producto(r.text, url), None
+                    prod = leer_producto(r.text, url)
+                    if prod is None and "/products/" in url and "shopify" in r.text[:200000].lower():
+                        prod = self._shopify(url)
+                    yield url, prod, None
             except Bloqueado as e:
                 bloqueos += 1
                 if bloqueos >= 3:
@@ -141,6 +144,39 @@ class Tienda:
             except requests.RequestException as e:
                 yield url, None, f"red: {type(e).__name__}"
             time.sleep(self.pausa)
+
+
+    def _shopify(self, url: str) -> dict | None:
+        """Tiendas Shopify: datos publicos del producto en <url>.js (precio, codigo de barras)."""
+        js = url.split("?")[0].rstrip("/") + ".js"
+        if not self.permitido(js):
+            return None
+        time.sleep(self.pausa)
+        r = self._get(js)
+        if r.status_code >= 400:
+            return None
+        try:
+            return leer_shopify(r.json(), url)
+        except ValueError:
+            return None
+
+
+def leer_shopify(d: dict, url: str) -> dict | None:
+    variantes = d.get("variants") or []
+    v = next((x for x in variantes if x.get("barcode")), variantes[0] if variantes else None)
+    if not v or not d.get("title"):
+        return None
+    precio = (v.get("price") or 0) / 100
+    if precio <= 0:
+        return None
+    titulo = d["title"] + (f" - {v['title']}" if v.get("title") and v["title"] != "Default Title" else "")
+    return {
+        "sku_tienda": str(v.get("sku") or v.get("id"))[:200], "url": url, "titulo": titulo[:500],
+        "marca": d.get("vendor") or None, "upc": limpiar_upc(v.get("barcode")),
+        "mpn": v.get("sku") or None, "unidades_paquete": unidades_en_titulo(titulo) or 1,
+        "categoria": d.get("type") or None, "precio": round(precio, 2), "envio": 0.0,
+        "en_stock": bool(v.get("available")), "en_liquidacion": False,
+    }
 
 
 # --------------------------------------------------- pagina de producto

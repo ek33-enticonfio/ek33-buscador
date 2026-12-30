@@ -154,3 +154,19 @@ def test_normalizar_numero_de_parte():
     from buscador.amazon import _normalizar_parte
     assert _normalizar_parte("DW-8062 ") == _normalizar_parte("dw8062")
     assert _normalizar_parte("11104") in _normalizar_parte("Hougen 11104 RotaCut 5/16 in.")
+
+
+def test_shopify_js():
+    d = {"title": "JET 321860 Lathe", "vendor": "JET", "type": "Lathes",
+         "variants": [{"id": 1, "title": "Default Title", "price": 129999, "barcode": "662528322145",
+                       "sku": "321860", "available": True}]}
+    p = generica.leer_shopify(d, "https://www.toolnut.com/products/jet-321860-lathe")
+    assert p["precio"] == 1299.99 and p["upc"] == "662528322145" and p["marca"] == "JET"
+
+
+def test_lista_distribuidor_csv():
+    from buscador.listas import leer_lista
+    csv_txt = ("Distribuidor X - lista de precios\n\nItem #,Description,Brand,UPC,Case Pack,Unit Price\n"
+               "A-100,Widget Grande,Acme,012345678905,12,$4.25\n,Sin precio,Acme,012345678912,6,\n")
+    ps = leer_lista("lista.csv", csv_txt.encode())
+    assert len(ps) == 1 and ps[0]["precio"] == 4.25 and ps[0]["upc"] == "12345678905" and ps[0]["mpn"] == "A-100"

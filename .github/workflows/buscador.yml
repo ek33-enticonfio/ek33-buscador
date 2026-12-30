@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       paso:
-        description: "Paso: todo, alta, catalogo, amazon, keepa, prueba_amazon, sondeo"
+        description: "Paso: todo, alta, catalogo, listas, amazon, keepa, prueba_amazon, sondeo"
         default: "todo"
       max:
         description: "Paginas por tienda (vacio = lo normal, 2500)"
@@ -93,8 +93,20 @@ jobs:
       # Seguro: si el repositorio volviera a privado (minutos limitados), solo 150 paginas por tienda
       - run: python -m buscador.main catalogo --tienda "${{ matrix.tienda }}" ${{ inputs.max && format('--max {0}', inputs.max) || (github.event.repository.private && '--max 150' || '') }}
 
+  listas:
+    needs: pruebas
+    if: github.event.schedule == '0 6 * * 1-6' || inputs.paso == 'todo' || inputs.paso == 'listas'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: python -m buscador.listas
+
   amazon:
-    needs: catalogo
+    needs: [catalogo, listas]
     if: always() && (github.event.schedule == '0 6 * * 1-6' || inputs.paso == 'todo' || inputs.paso == 'amazon')
     runs-on: ubuntu-latest
     timeout-minutes: 340

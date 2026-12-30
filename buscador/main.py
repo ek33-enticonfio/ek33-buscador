@@ -75,7 +75,13 @@ def _lector(tienda: dict):
 def cmd_sitemap(db: DB, nombre: str) -> int:
     tienda = db.tienda(nombre)
     lector = _lector(tienda)
-    urls = lector.urls_de_productos()
+    urls = list(dict.fromkeys(lector.urls_de_productos()))          # sin repetidos (mismo url y fecha)
+    vistos, unicas = set(), []
+    for u, lm in urls:
+        if u not in vistos:
+            vistos.add(u)
+            unicas.append((u, lm))
+    urls = unicas
     print(f"{nombre}: sitio {lector.base}, sitemap {lector.sitemap}, {lector.sitemaps_leidos} sitemaps leidos, "
           f"descartes {lector.descartes}")
     for i in range(0, len(urls), 500):
@@ -127,6 +133,8 @@ def cmd_catalogo(db: DB, nombre: str, maximo: int | None) -> None:
             "fin": _ahora(), "productos_revisados": revisados,
             "errores": "; ".join(errores[:20]) or None})
     print(f"{nombre}: {revisados} paginas revisadas, {guardados} productos guardados, {len(errores)} errores")
+    if errores:
+        print(f"{nombre}: primeros errores: {errores[:3]}")
     if any(e.startswith("BLOQUEADO") for e in errores):
         print(f"{nombre}: la tienda bloqueo al Buscador; se detuvo sin insistir.")
 
