@@ -112,6 +112,8 @@ def test_db_select_pagina_mas_de_1000(monkeypatch):
     from buscador.db import DB
 
     class Resp:
+        status_code = 200
+
         def __init__(self, filas): self.filas = filas
         def raise_for_status(self): pass
         def json(self): return self.filas

@@ -57,11 +57,25 @@ def guardar_productos(db: DB, tienda: dict, productos: list[dict]) -> int:
         })
     guardados = db.upsert("productos_tienda", filas, on_conflict="tienda_id,sku_tienda")
     ids = {g["sku_tienda"]: g["id"] for g in guardados}
-    precios = [{
-        "producto_tienda_id": ids[p["sku_tienda"]], "fecha": _hoy(), "precio": p["precio"],
-        "envio": p.get("envio") or 0, "en_stock": p.get("en_stock"),
-        "en_liquidacion": bool(p.get("en_liquidacion")),
-    } for p in unicos if p["sku_tienda"] in ids]
+    # Solo se guarda un precio cuando cambia (ahorra espacio: el plan gratis tiene 500 MB)
+    anteriores = {}
+    if ids:
+        for fila in db.select("precios_tienda", {
+                "select": "producto_tienda_id,precio,en_stock,fecha",
+                "producto_tienda_id": f"in.({','.join(str(i) for i in ids.values())})",
+                "order": "fecha.desc"}):
+            anteriores.setdefault(fila["producto_tienda_id"], fila)
+    precios = []
+    for p in unicos:
+        pid = ids.get(p["sku_tienda"])
+        if pid is None:
+            continue
+        ant = anteriores.get(pid)
+        if ant and float(ant["precio"]) == float(p["precio"]) and ant.get("en_stock") == p.get("en_stock"):
+            continue
+        precios.append({"producto_tienda_id": pid, "fecha": _hoy(), "precio": p["precio"],
+                        "envio": p.get("envio") or 0, "en_stock": p.get("en_stock"),
+                        "en_liquidacion": bool(p.get("en_liquidacion"))})
     db.upsert("precios_tienda", precios, on_conflict="producto_tienda_id,fecha", devolver=False)
     return len(guardados)
 
@@ -100,12 +114,13 @@ def cmd_catalogo(db: DB, nombre: str, maximo: int | None) -> None:
     revisados, guardados, errores = 0, 0, []
     try:
         lector = _lector(tienda)
-        pendientes = db.select("cola_urls", {"tienda_id": f"eq.{tienda['id']}", "ultima_visita": "is.null",
-                                             "select": "id", "limit": 1})
-        if not pendientes or dt.date.today().weekday() == 0:       # cola vacia o lunes: refrescar sitemap
-            cmd_sitemap(db, nombre)
-        cola = db.select("cola_urls", {"tienda_id": f"eq.{tienda['id']}", "select": "url",
+        cola = db.select("cola_urls", {"tienda_id": f"eq.{tienda['id']}", "select": "url,ultima_visita",
                                        "order": "ultima_visita.asc.nullsfirst", "limit": n})
+        sin_pendientes = not cola or cola[0].get("ultima_visita") is not None
+        if sin_pendientes or dt.date.today().weekday() == 0:      # cola vacia, o lunes (productos nuevos)
+            cmd_sitemap(db, nombre)
+            cola = db.select("cola_urls", {"tienda_id": f"eq.{tienda['id']}", "select": "url,ultima_visita",
+                                           "order": "ultima_visita.asc.nullsfirst", "limit": n})
         lote, muestras_no_producto = [], []
         for url, prod, err in lector.leer_paginas([c["url"] for c in cola]):
             revisados += 1

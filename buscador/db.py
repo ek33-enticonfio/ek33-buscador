@@ -1,4 +1,6 @@
 """Cliente minimo de Supabase (PostgREST) con la llave de servicio."""
+import time
+
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
@@ -34,8 +36,12 @@ class DB:
             pagina = 1000 if tope is None else min(1000, tope - len(salida))
             if pagina <= 0:
                 break
-            r = self.s.get(f"{self.url}/{tabla}", params={**params, "limit": pagina, "offset": desde},
-                           timeout=120)
+            for intento in range(4):                       # 500 = la base estaba ocupada: esperar y repetir
+                r = self.s.get(f"{self.url}/{tabla}", params={**params, "limit": pagina, "offset": desde},
+                               timeout=120)
+                if r.status_code != 500:
+                    break
+                time.sleep(15 * (intento + 1))
             r.raise_for_status()
             filas = r.json()
             salida.extend(filas)
