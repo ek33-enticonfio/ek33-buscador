@@ -200,7 +200,7 @@ def cmd_keepa(db: DB, maximo: int) -> None:
         "producto_tienda_id,asin,paquete_ok,"
         "productos_tienda(id,titulo,categoria,unidades_paquete,tienda_id,excluido,"
         "tiendas(cobra_impuesto),precios_tienda(precio,envio,fecha)),"
-        "amazon_productos(*)"), "limit": 20000})
+        "amazon_productos(*)"), "order": "producto_tienda_id.asc"})
     exclusiones = {(e["tipo"], e["valor"].lower()) for e in db.select("exclusiones", {"select": "tipo,valor"})}
     hace7 = (dt.date.today() - dt.timedelta(days=7)).isoformat()
     ya_vistos = {k["asin"] for k in db.select("keepa_historial", {"select": "asin", "fecha": f"gte.{hace7}"})}

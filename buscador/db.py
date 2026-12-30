@@ -18,9 +18,24 @@ class DB:
         })
 
     def select(self, tabla: str, params: dict | None = None) -> list[dict]:
-        r = self.s.get(f"{self.url}/{tabla}", params=params or {}, timeout=60)
-        r.raise_for_status()
-        return r.json()
+        """Trae filas paginando de 1000 en 1000 (Supabase nunca devuelve mas de
+        1000 por consulta). Respeta 'limit' si viene; sin 'limit' trae todo."""
+        params = dict(params or {})
+        tope = int(params.pop("limit")) if "limit" in params else None
+        salida, desde = [], 0
+        while True:
+            pagina = 1000 if tope is None else min(1000, tope - len(salida))
+            if pagina <= 0:
+                break
+            r = self.s.get(f"{self.url}/{tabla}", params={**params, "limit": pagina, "offset": desde},
+                           timeout=120)
+            r.raise_for_status()
+            filas = r.json()
+            salida.extend(filas)
+            if len(filas) < pagina:
+                break
+            desde += len(filas)
+        return salida
 
     def upsert(self, tabla: str, filas: list[dict] | dict, on_conflict: str | None = None,
                devolver: bool = True) -> list[dict]:

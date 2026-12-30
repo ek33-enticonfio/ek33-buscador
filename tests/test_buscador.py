@@ -106,3 +106,26 @@ def test_zoro_lee_archivo_cj():
     f = filas[0]
     assert f["precio"] == 29.99 and f["marca"] == "DEWALT" and f["upc"] == "28877123456"
     assert f["unidades_paquete"] == 14 and f["en_stock"] is True
+
+
+def test_db_select_pagina_mas_de_1000(monkeypatch):
+    from buscador.db import DB
+
+    class Resp:
+        def __init__(self, filas): self.filas = filas
+        def raise_for_status(self): pass
+        def json(self): return self.filas
+
+    total = 2350
+    llamadas = []
+
+    def falso_get(url, params=None, timeout=None):
+        llamadas.append(params)
+        desde, n = params["offset"], params["limit"]
+        return Resp([{"i": i} for i in range(desde, min(desde + n, total))])
+
+    db = DB(url="https://x.supabase.co", key="k")
+    monkeypatch.setattr(db.s, "get", falso_get)
+    assert len(db.select("t")) == 2350 and len(llamadas) == 3
+    llamadas.clear()
+    assert len(db.select("t", {"limit": 1500})) == 1500 and len(llamadas) == 2
