@@ -17,7 +17,7 @@ import sys
 
 from .db import DB
 from .reglas import Candidato, evaluar, pasa_primer_filtro
-from .textos import es_comida_o_medicina, es_hazmat, upc_12
+from .textos import es_comida_o_medicina, es_hazmat, unidades_en_titulo, upc_12
 
 
 _COLS_AMAZON = ("asin", "upc", "titulo", "marca", "unidades_paquete", "categoria", "ranking", "peso_lb",
@@ -217,7 +217,10 @@ def cmd_keepa(db: DB, maximo: int) -> None:
             unidades_tienda=pt.get("unidades_paquete") or 1,
             buy_box=_f(az.get("buy_box")), comision=_f(az.get("comision")),
             tarifa_fba=_f(az.get("tarifa_fba")), peso_lb=_f(az.get("peso_lb")),
-            unidades_amazon=az.get("unidades_paquete"), vendedores=az.get("vendedores"),
+            unidades_amazon=max(az.get("unidades_paquete") or 1, unidades_en_titulo(az.get("titulo")) or 1)
+                            if (az.get("unidades_paquete") or unidades_en_titulo(az.get("titulo"))) else None,
+            vendedores=az.get("vendedores"),
+            titulo_tienda=pt.get("titulo"), titulo_amazon=az.get("titulo"),
             es_hazmat=es_hazmat(az.get("titulo"), pt.get("titulo")),
             excluido_por_lista=("asin", f["asin"].lower()) in exclusiones or
                                ("marca", (az.get("marca") or "").lower()) in exclusiones,

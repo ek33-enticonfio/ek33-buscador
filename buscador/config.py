@@ -38,6 +38,8 @@ REGLAS = {
     "prep_por_unidad": 0.30,
     "riesgo_precio_tienda": 0.70,  # tienda < 70 % del Buy Box = riesgo de perder BB
     "max_ganadores_dia": 30,
+    "ratio_precio_max": 3.0,       # Buy Box > 3 veces el precio de la tienda = pareo dudoso
+    "parecido_min": 0.5,           # al menos la mitad de las palabras del titulo deben coincidir
     "dias_sin_repetir": 14,
     "subida_para_repetir": 2.00,   # se repite antes de 14 d solo si la ganancia sube > $2
 }

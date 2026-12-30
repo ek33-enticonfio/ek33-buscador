@@ -129,3 +129,22 @@ def test_db_select_pagina_mas_de_1000(monkeypatch):
     assert len(db.select("t")) == 2350 and len(llamadas) == 3
     llamadas.clear()
     assert len(db.select("t", {"limit": 1500})) == 1500 and len(llamadas) == 2
+
+
+def test_pareo_dudoso_descarta():
+    from buscador.reglas import parecido_titulos
+    # Kamar: pegamento en la tienda vs detectores en Amazon
+    assert parecido_titulos("Extra Kamar Adhesive 4.1oz", "Kamar Heatmount Detectors") < 0.5
+    assert parecido_titulos("DEWALT 4-1/2 in. Cutting Wheel DW8062", "DEWALT DW8062 4-1/2 in. cutting wheel") >= 0.5
+    # Candado de $26 con Buy Box de $710
+    r = evaluar(bueno(precio_tienda=25.99, buy_box=710.0, bb_promedio_90=708.0, comision=106.0))
+    assert not r.pasa and any("probable" in m for m in r.motivos)
+    # Paquete de 3 en Amazon contra 1 en la tienda sube el costo y deja de ganar
+    r = evaluar(bueno(precio_tienda=8.99, buy_box=26.97, bb_promedio_90=26.7, comision=4.05,
+                      tarifa_fba=5.06, unidades_amazon=3))
+    assert not r.pasa
+
+
+def test_sin_ventas_en_keepa_no_pasa():
+    r = evaluar(bueno(ventas_mes=None, amazon_bb_pct_90=0.0))
+    assert not r.pasa and "sin dato de ventas en Keepa" in r.motivos

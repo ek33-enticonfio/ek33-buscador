@@ -70,6 +70,6 @@ def resumir(p: dict) -> dict:
         "bb_promedio_90": bb90,
         "amazon_bb_pct_90": amazon_pct if amazon_pct is not None else 0.0 if bbs else None,
         "ganadores_bb_90": len(bbs) if bbs else None,
-        "ventas_mes": p.get("monthlySold"),
+        "ventas_mes": p.get("monthlySold") if p.get("monthlySold") else (st.get("salesRankDrops30") or None),
         "marca_gana_bb": marca_gana,
     }
