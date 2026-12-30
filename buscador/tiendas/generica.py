@@ -132,8 +132,9 @@ class Tienda:
                     yield url, None, str(r.status_code)
                 else:
                     prod = leer_producto(r.text, url)
-                    if prod is None and "/products/" in url and "shopify" in r.text[:200000].lower():
-                        prod = self._shopify(url)
+                    es_shopify = "/products/" in url and "shopify" in r.text[:200000].lower()
+                    if es_shopify and (prod is None or not prod.get("upc")):
+                        prod = self._shopify(url) or prod      # Shopify trae el codigo de barras en .js
                     yield url, prod, None
             except Bloqueado as e:
                 bloqueos += 1
