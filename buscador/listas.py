@@ -112,6 +112,15 @@ class Storage:
         self.h = {"apikey": config.SUPABASE_SERVICE_KEY,
                   "Authorization": f"Bearer {config.SUPABASE_SERVICE_KEY}"}
 
+    def asegurar_carpeta(self) -> bool:
+        """Crea la carpeta privada 'listas' si no existe. Devuelve True si la creo."""
+        r = requests.get(f"{self.url}/bucket/{BUCKET}", headers=self.h, timeout=60)
+        if r.ok:
+            return False
+        requests.post(f"{self.url}/bucket", headers=self.h, timeout=60,
+                      json={"id": BUCKET, "name": BUCKET, "public": False}).raise_for_status()
+        return True
+
     def nuevos(self) -> list[str]:
         r = requests.post(f"{self.url}/object/list/{BUCKET}", headers=self.h, timeout=60,
                           json={"prefix": "", "limit": 100, "sortBy": {"column": "name", "order": "asc"}})
@@ -132,6 +141,8 @@ class Storage:
 def main() -> int:
     from .main import guardar_productos
     db, st = DB(), Storage()
+    if st.asegurar_carpeta():
+        print("Listas: carpeta privada 'listas' creada en Supabase Storage")
     try:
         archivos = st.nuevos()
     except requests.HTTPError as e:
