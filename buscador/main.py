@@ -105,8 +105,11 @@ def cmd_catalogo(db: DB, nombre: str, maximo: int | None) -> None:
             revisados += 1
             if not err and not prod and len(muestras_no_producto) < 3:
                 muestras_no_producto.append(url)
-            db.update("cola_urls", {"tienda_id": f"eq.{tienda['id']}", "url": f"eq.{url}"},
-                      {"ultima_visita": _ahora(), "estado": "error" if err else ("ok" if prod else "no_producto")})
+            try:
+                db.update("cola_urls", {"tienda_id": f"eq.{tienda['id']}", "url": f"eq.{url}"},
+                          {"ultima_visita": _ahora(), "estado": "error" if err else ("ok" if prod else "no_producto")})
+            except Exception as e:  # noqa: BLE001  (la base fallo despues de reintentar: seguir)
+                errores.append(f"base: {type(e).__name__}")
             if err:
                 errores.append(err)
             if prod:

@@ -19,30 +19,86 @@ from bs4 import BeautifulSoup
 
 from . import config
 
+# Primera ronda (21-dic): 23 tiendas. Segunda ronda (30-dic): lista grande por nicho.
 TIENDAS = {
-    "Acme Tools": "https://www.acmetools.com",
-    "Toolbarn": "https://www.toolbarn.com",
-    "Northern Tool": "https://www.northerntool.com",
-    "Ohio Power Tool": "https://www.ohiopowertool.com",
-    "Global Industrial": "https://www.globalindustrial.com",
-    "SupplyHouse": "https://www.supplyhouse.com",
-    "PexUniverse": "https://www.pexuniverse.com",
-    "Leslie's": "https://lesliespool.com",
-    "InTheSwim": "https://www.intheswim.com",
-    "MatterHackers": "https://www.matterhackers.com",
-    "Printed Solid": "https://www.printedsolid.com",
-    "Jeffers": "https://www.jefferspet.com",
-    "Tractor Supply": "https://www.tractorsupply.com",
-    "Chewy": "https://www.chewy.com",
-    "B&H Photo": "https://www.bhphotovideo.com",
-    "Adorama": "https://www.adorama.com",
-    "Jameco": "https://www.jameco.com",
-    "Vitacost": "https://www.vitacost.com",
-    "Swanson": "https://www.swansonvitamins.com",
-    "iHerb": "https://www.iherb.com",
-    "Vitamin Shoppe": "https://www.vitaminshoppe.com",
-    "Bodybuilding.com": "https://www.bodybuilding.com",
-    "Heartland Vet Supply": "https://www.heartlandvetsupply.com",
+    # --- Herramientas e industrial
+    "ToolNut": "https://www.toolnut.com", "ToolUp": "https://www.toolup.com",
+    "CPO Outlets": "https://www.cpooutlets.com", "Rockler": "https://www.rockler.com",
+    "Woodcraft": "https://www.woodcraft.com", "Harbor Freight": "https://www.harborfreight.com",
+    "MSC Direct": "https://www.mscdirect.com", "Grainger": "https://www.grainger.com",
+    "Fastenal": "https://www.fastenal.com", "Tooltopia": "https://www.tooltopia.com",
+    "Contractors Direct": "https://www.contractorsdirect.com", "Tools Plus": "https://www.tools-plus.com",
+    "Coastal Tool": "https://www.coastaltool.com", "Industrial Supply (KBC)": "https://www.kbctools.com",
+    "Hillman / Ace (Ace Hardware)": "https://www.acehardware.com", "Do it Best": "https://www.doitbest.com",
+    "True Value": "https://www.truevalue.com", "Menards": "https://www.menards.com",
+    "Lee Valley": "https://www.leevalley.com", "Eastwood": "https://www.eastwood.com",
+    # --- Electronica
+    "SparkFun": "https://www.sparkfun.com", "Adafruit": "https://www.adafruit.com",
+    "DigiKey": "https://www.digikey.com", "Mouser": "https://www.mouser.com",
+    "Newark": "https://www.newark.com", "All Electronics": "https://www.allelectronics.com",
+    "Parts Express": "https://www.parts-express.com", "Monoprice": "https://www.monoprice.com",
+    "Crutchfield": "https://www.crutchfield.com", "Micro Center": "https://www.microcenter.com",
+    "Newegg": "https://www.newegg.com", "Abt": "https://www.abt.com",
+    "World Wide Stereo": "https://www.worldwidestereo.com", "Electronic Express": "https://www.electronicexpress.com",
+    "Full Compass": "https://www.fullcompass.com", "Sweetwater": "https://www.sweetwater.com",
+    # --- HVAC, plomeria, repuestos de electrodomesticos, filtros
+    "Build.com": "https://www.build.com", "PlumbersStock": "https://www.plumbersstock.com",
+    "HVACDirect": "https://hvacdirect.com", "Sylvane": "https://www.sylvane.com",
+    "PlumbingSupply.com": "https://www.plumbingsupply.com", "eFilters": "https://www.efilters.net",
+    "Filterbuy": "https://filterbuy.com", "Discount Filters": "https://www.discountfilters.com",
+    "Faucet Depot": "https://www.faucetdepot.com", "Ferguson": "https://www.ferguson.com",
+    "RepairClinic": "https://www.repairclinic.com", "AppliancePartsPros": "https://www.appliancepartspros.com",
+    "PartSelect": "https://www.partselect.com", "Plumbing Overstock": "https://www.plumbingoverstock.com",
+    # --- Piscina
+    "PoolSupplyWorld": "https://www.poolsupplyworld.com", "PoolSupplies.com": "https://www.poolsupplies.com",
+    "Doheny's": "https://www.doheny.com", "Pool Supply Unlimited": "https://www.poolsupplyunlimited.com",
+    "PoolZoom": "https://www.poolzoom.com", "INYO Pools": "https://www.inyopools.com",
+    "Pool and Spa": "https://www.poolandspa.com", "Pool Supplies Superstore": "https://www.poolsuppliessuperstore.com",
+    # --- Impresion 3D
+    "Atomic Filament": "https://atomicfilament.com", "Proto-pasta": "https://www.proto-pasta.com",
+    "Polymaker": "https://us.polymaker.com", "Elegoo": "https://us.elegoo.com",
+    "Anycubic": "https://store.anycubic.com", "Creality": "https://store.creality.com",
+    "Bambu Lab": "https://us.store.bambulab.com", "Filament One": "https://www.filamentone.com",
+    "3D Universe": "https://shop3duniverse.com", "Push Plastic": "https://www.pushplastic.com",
+    # --- Mascotas, caballos y granja (sin comida ni medicinas)
+    "Petco": "https://www.petco.com", "PetSmart": "https://www.petsmart.com",
+    "EntirelyPets": "https://www.entirelypets.com", "PetMountain": "https://www.petmountain.com",
+    "Revival Animal Health": "https://www.revivalanimal.com", "State Line Tack": "https://www.statelinetack.com",
+    "Dover Saddlery": "https://www.doversaddlery.com", "SmartPak": "https://www.smartpakequine.com",
+    "FarmTek": "https://www.farmtek.com", "Premier 1 Supplies": "https://www.premier1supplies.com",
+    "KV Vet Supply": "https://www.kvsupply.com", "Nasco Farm & Ranch": "https://www.enasco.com",
+    "Hamilton Products": "https://www.hamiltonproducts.com", "Chicken Supply (Strombergs)": "https://www.strombergschickens.com",
+    "Big Dee's Tack": "https://www.bigdweb.com", "PetEdge": "https://www.petedge.com",
+    # --- Hogar y patio
+    "BJ's": "https://www.bjs.com", "Kohl's": "https://www.kohls.com",
+    "Bed Bath & Beyond": "https://www.bedbathandbeyond.com", "QVC": "https://www.qvc.com",
+    "HSN": "https://www.hsn.com", "Gardener's Supply": "https://www.gardeners.com",
+    "Plow & Hearth": "https://www.plowhearth.com", "Lamps Plus": "https://www.lampsplus.com",
+    "Hayneedle (Walmart)": "https://www.hayneedle.com", "Kitchen Collection": "https://www.kitchencollection.com",
+    "Sur La Table": "https://www.surlatable.com", "Webstaurant": "https://www.webstaurantstore.com",
+    "KaTom": "https://www.katom.com", "Restaurant Depot": "https://www.restaurantdepot.com",
+    # --- Suplementos y salud
+    "GNC": "https://www.gnc.com", "LuckyVitamin": "https://www.luckyvitamin.com",
+    "Puritan's Pride": "https://www.puritan.com", "A1Supplements": "https://www.a1supplements.com",
+    "Allstar Health": "https://www.allstarhealth.com", "eVitamins": "https://www.evitamins.com",
+    "Piping Rock": "https://www.pipingrock.com", "Netrition": "https://www.netrition.com",
+    "Muscle & Strength": "https://www.muscleandstrength.com", "Supplement Hunt": "https://supplementhunt.com",
+    "Walgreens": "https://www.walgreens.com", "CVS": "https://www.cvs.com",
+    "Ulta": "https://www.ulta.com", "Sally Beauty": "https://www.sallybeauty.com",
+    "Dermstore": "https://www.dermstore.com", "Beautylish": "https://www.beautylish.com",
+    "Kroger": "https://www.kroger.com", "Meijer": "https://www.meijer.com",
+    # --- Oficina
+    "Staples": "https://www.staples.com", "Office Depot": "https://www.officedepot.com",
+    "Quill": "https://www.quill.com", "Shoplet": "https://www.shoplet.com",
+    # --- Autopartes y motor
+    "AutoZone": "https://www.autozone.com", "Advance Auto Parts": "https://shop.advanceautoparts.com",
+    "O'Reilly": "https://www.oreillyauto.com", "CarParts.com": "https://www.carparts.com",
+    "Summit Racing": "https://www.summitracing.com", "JEGS": "https://www.jegs.com",
+    "Partzilla": "https://www.partzilla.com", "Jack's Small Engines": "https://www.jackssmallengines.com",
+    # --- Deportes, camping y juguetes
+    "Sportsman's Warehouse": "https://www.sportsmans.com", "Scheels": "https://www.scheels.com",
+    "Camping World": "https://www.campingworld.com", "Academy": "https://www.academy.com",
+    "Fat Brain Toys": "https://www.fatbraintoys.com", "Learning Express": "https://learningexpress.com",
 }
 NS = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
 PAUSA = 3
@@ -91,6 +147,7 @@ def sondear(nombre: str, base: str, s: requests.Session) -> dict:
             r["veredicto"] = "robots.txt prohibe todo"
             return r
         sitemaps = re.findall(r"(?im)^\s*sitemap:\s*(\S+)", robots) or [base + "/sitemap.xml"]
+        sitemaps.sort(key=lambda u: 0 if "product" in u.lower() else 1)
         sm = _get(s, sitemaps[0])
         r["sitemap"] = sm.status_code
         if sm.status_code in (403, 429, 503):
@@ -146,10 +203,12 @@ def sondear(nombre: str, base: str, s: requests.Session) -> dict:
 
 
 def main() -> int:
+    parte, partes = (int(x) for x in (sys.argv[1] if len(sys.argv) > 1 else "0/1").split("/"))
     s = requests.Session()
     s.headers.update({"User-Agent": config.USER_AGENT, "Accept-Language": "en-US"})
     filas = []
-    for nombre, base in TIENDAS.items():
+    lista = [kv for i, kv in enumerate(TIENDAS.items()) if i % partes == parte]
+    for nombre, base in lista:
         f = sondear(nombre, base, s)
         filas.append(f)
         print(f"SONDEO | {f['tienda']} | robots {f['robots']} | sitemap {f['sitemap']} | "

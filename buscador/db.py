@@ -1,5 +1,7 @@
 """Cliente minimo de Supabase (PostgREST) con la llave de servicio."""
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 from . import config
 
@@ -11,6 +13,11 @@ class DB:
         if not key:
             raise RuntimeError("Falta SUPABASE_SERVICE_KEY (se pega en GitHub Secrets)")
         self.s = requests.Session()
+        # Supabase gratis a veces corta la conexion: reintentar en vez de cortar la corrida
+        reintentos = Retry(total=6, connect=6, read=6, backoff_factor=2,
+                           status_forcelist=(500, 502, 503, 504, 520, 522, 524),
+                           allowed_methods=frozenset({"GET", "POST", "PATCH", "DELETE"}))
+        self.s.mount("https://", HTTPAdapter(max_retries=reintentos))
         self.s.headers.update({
             "apikey": key,
             "Authorization": f"Bearer {key}",
