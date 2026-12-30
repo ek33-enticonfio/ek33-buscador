@@ -1,0 +1,25 @@
+[
+  {"nombre": "Acme Tools", "nicho": "Herramientas", "url": "https://www.acmetools.com"},
+  {"nombre": "Ohio Power Tool", "nicho": "Herramientas", "url": "https://www.ohiopowertool.com"},
+  {"nombre": "Jeffers", "nicho": "Mascotas", "url": "https://www.jefferspet.com", "excluir_comida_medicina": true, "marca_propia": "Jeffers"},
+  {"nombre": "Printed Solid", "nicho": "Impresion 3D", "url": "https://www.printedsolid.com"},
+  {"nombre": "Vitacost", "nicho": "Suplementos", "url": "https://www.vitacost.com", "marca_propia": "Vitacost"},
+  {"nombre": "Swanson", "nicho": "Suplementos", "url": "https://www.swansonvitamins.com", "marca_propia": "Swanson"},
+  {"nombre": "Bodybuilding.com", "nicho": "Suplementos", "url": "https://www.bodybuilding.com", "marca_propia": "Signature"},
+
+  {"nombre": "ToolUp", "nicho": "Herramientas", "url": "https://www.toolup.com"},
+  {"nombre": "ToolNut", "nicho": "Herramientas", "url": "https://www.toolnut.com"},
+  {"nombre": "Contractors Direct", "nicho": "Herramientas", "url": "https://www.contractorsdirect.com"},
+  {"nombre": "World Wide Stereo", "nicho": "Electronica", "url": "https://www.worldwidestereo.com"},
+  {"nombre": "PlumbersStock", "nicho": "HVAC y plomeria", "url": "https://www.plumbersstock.com"},
+  {"nombre": "Plumbing Overstock", "nicho": "HVAC y plomeria", "url": "https://www.plumbingoverstock.com"},
+  {"nombre": "PoolZoom", "nicho": "Piscina", "url": "https://www.poolzoom.com"},
+  {"nombre": "PetSmart", "nicho": "Mascotas", "url": "https://www.petsmart.com", "excluir_comida_medicina": true, "marca_propia": "Top Paw"},
+  {"nombre": "State Line Tack", "nicho": "Mascotas", "url": "https://www.statelinetack.com", "excluir_comida_medicina": true},
+  {"nombre": "KV Vet Supply", "nicho": "Mascotas", "url": "https://www.kvsupply.com", "excluir_comida_medicina": true},
+  {"nombre": "Plow & Hearth", "nicho": "Hogar y patio", "url": "https://www.plowhearth.com", "marca_propia": "Plow & Hearth"},
+  {"nombre": "Sportsman's Warehouse", "nicho": "Deportes y camping", "url": "https://www.sportsmans.com"},
+  {"nombre": "Camping World", "nicho": "Deportes y camping", "url": "https://www.campingworld.com"},
+  {"nombre": "Piping Rock", "nicho": "Suplementos", "url": "https://www.pipingrock.com", "marca_propia": "Piping Rock"},
+  {"nombre": "Netrition", "nicho": "Suplementos", "url": "https://www.netrition.com"}
+]

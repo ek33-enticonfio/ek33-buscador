@@ -322,7 +322,7 @@ def main(argv=None) -> int:
     elif a.paso == "zoro":
         cmd_zoro(db, a.archivo)
     elif a.paso == "amazon":
-        cmd_amazon(db, a.max or 8000)
+        cmd_amazon(db, a.max or 20000)
     elif a.paso == "keepa":
         cmd_keepa(db, a.max or 60)
     return 0
