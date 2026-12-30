@@ -20,6 +20,34 @@ from bs4 import BeautifulSoup
 from . import config
 
 # Primera ronda (21-dic): 23 tiendas. Segunda ronda (30-dic): lista grande por nicho.
+# Tercera ronda (30-dic): distribuidores que Jesus ya verifico como REAL en "Agente – Distribuidores"
+# (no se incluyen los de "Distribuidores descartados").
+DISTRIBUIDORES_REAL = {
+    "Meyer Distributing": "https://www.meyerdistributing.com", "JC Sales": "https://www.jcsalesweb.com",
+    "GJ Parts and More": "https://gjparts.com", "FCP Euro": "https://www.fcpeuro.com",
+    "Imperial Brady": "https://www.imperialbrady.com", "PiShop.us": "https://www.pishop.us",
+    "Arduino Store USA": "https://store-usa.arduino.cc", "Flytec Computers": "https://flyteccomputers.com",
+    "DoubleRadius": "https://shopdoubleradius.com", "WAV Online": "https://www.wavonline.com",
+    "Streakwave": "https://www.streakwave.com", "Intcomex": "https://www.intcomex.com",
+    "First Alert Store": "https://www.firstalertstore.com", "MEDCO Tools": "https://www.medcocorp.com",
+    "Notions Marketing": "https://www.notionsmarketing.com", "Emery Jensen": "https://emeryjensendistribution.com",
+    "RS Americas": "https://us.rs-online.com", "United Refrigeration": "https://www.uri.com",
+    "Bradley Caldwell": "https://www.bradleycaldwell.com", "TME US": "https://www.tme.com",
+    "Neuco": "https://www.neuco.com", "Arrow": "https://www.arrow.com",
+    "SCP Pool": "https://www.scppool.com", "Poolweb": "https://www.poolweb.com",
+    "Rokland": "https://store.rokland.com", "Onlinecomponents": "https://www.onlinecomponents.com",
+    "Micro Swiss": "https://store.micro-swiss.com", "Snapmaker": "https://www.snapmaker.com",
+    "GL.iNet Store": "https://store.gl-inet.com", "Slice Engineering": "https://www.sliceengineering.com",
+    "DFRobot": "https://www.dfrobot.com", "Larson Company": "https://www.galarson.com",
+    "Digilent": "https://digilent.com", "Technimark": "https://technimark-inc.com",
+    "CPS Products": "https://www.cpsproducts.com", "Poolmaster": "https://www.poolmaster.com",
+    "Vampire Tools": "https://www.vampiretools.com", "Hagen": "https://hagen.com",
+    "Water Tech (Pool Blaster)": "https://watertechcorp.com", "Teakhaus": "https://teakhaus.com",
+    "E3D": "https://e3d-online.com", "Bosch Tools": "https://www.boschtools.com",
+    "Shoppex": "https://shoppexcorp.com", "Upsell Wholesale": "https://upsellwholesale.com",
+    "CWR Distribution": "https://cwrdistribution.com", "Choice Wholesale": "https://choicewholesalellc.com",
+}
+
 TIENDAS = {
     # --- Herramientas e industrial
     "ToolNut": "https://www.toolnut.com", "ToolUp": "https://www.toolup.com",
@@ -207,7 +235,8 @@ def main() -> int:
     s = requests.Session()
     s.headers.update({"User-Agent": config.USER_AGENT, "Accept-Language": "en-US"})
     filas = []
-    lista = [kv for i, kv in enumerate(TIENDAS.items()) if i % partes == parte]
+    fuente = DISTRIBUIDORES_REAL if (len(sys.argv) > 2 and sys.argv[2] == "distribuidores") else TIENDAS
+    lista = [kv for i, kv in enumerate(fuente.items()) if i % partes == parte]
     for nombre, base in lista:
         f = sondear(nombre, base, s)
         filas.append(f)
