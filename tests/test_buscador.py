@@ -148,3 +148,9 @@ def test_pareo_dudoso_descarta():
 def test_sin_ventas_en_keepa_no_pasa():
     r = evaluar(bueno(ventas_mes=None, amazon_bb_pct_90=0.0))
     assert not r.pasa and "sin dato de ventas en Keepa" in r.motivos
+
+
+def test_normalizar_numero_de_parte():
+    from buscador.amazon import _normalizar_parte
+    assert _normalizar_parte("DW-8062 ") == _normalizar_parte("dw8062")
+    assert _normalizar_parte("11104") in _normalizar_parte("Hougen 11104 RotaCut 5/16 in.")

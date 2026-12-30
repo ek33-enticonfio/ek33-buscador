@@ -141,7 +141,7 @@ def cmd_zoro(db: DB, archivo: str) -> None:
 
 
 # ------------------------------------------------------- primer filtro
-def cmd_amazon(db: DB, maximo: int) -> None:
+def cmd_amazon(db: DB, maximo: int, max_mpn: int = 1500) -> None:
     """Busca en Amazon (por UPC) los productos que aun no se han buscado."""
     from .amazon import SPAPI
     api = SPAPI()
@@ -170,6 +170,31 @@ def cmd_amazon(db: DB, maximo: int) -> None:
                           on_conflict="producto_tienda_id,asin", devolver=False)
         db.update("productos_tienda", {"id": f"in.({','.join(str(p['id']) for p in grupo)})"},
                   {"buscado_amazon": _ahora()})
+
+    # Productos SIN UPC: buscar por marca + numero de parte (menos exacto; va con riesgo)
+    sin_upc = db.select("productos_tienda", {
+        "select": "id,marca,mpn,unidades_paquete", "upc": "is.null", "mpn": "not.is.null",
+        "marca": "not.is.null", "excluido": "is.false", "buscado_amazon": "is.null",
+        "order": "ultima_vez.desc", "limit": max_mpn})
+    por_mpn = 0
+    for p in sin_upc:
+        try:
+            items = api.buscar_por_mpn(p["marca"], p["mpn"])
+        except Exception as e:  # noqa: BLE001
+            print(f"Amazon: error en busqueda por numero de parte ({type(e).__name__}); sigue")
+            items = []
+        for item in items[:1]:
+            por_mpn += 1
+            asins_nuevos[item["asin"]] = {**item, "upc": None}
+            fila = {**item, "actualizado": _ahora()}
+            db.upsert("amazon_productos", {k: fila[k] for k in _COLS_AMAZON if k in fila},
+                      on_conflict="asin", devolver=False)
+            db.upsert("coincidencias", {"producto_tienda_id": p["id"], "asin": item["asin"],
+                      "metodo": "marca_mpn", "paquete_ok": None},
+                      on_conflict="producto_tienda_id,asin", devolver=False)
+        db.update("productos_tienda", {"id": f"eq.{p['id']}"}, {"buscado_amazon": _ahora()})
+    if sin_upc:
+        print(f"Amazon: {len(sin_upc)} productos sin UPC buscados por marca y numero de parte, {por_mpn} encontrados")
 
     # Precios y comisiones por lotes de 20
     asins = list(asins_nuevos)
@@ -200,7 +225,7 @@ def cmd_keepa(db: DB, maximo: int) -> None:
     kp, api = Keepa(), SPAPI()
     print(f"Keepa: llave OK, {kp.estado()} tokens disponibles")
     filas = db.select("coincidencias", {"select": (
-        "producto_tienda_id,asin,paquete_ok,"
+        "producto_tienda_id,asin,paquete_ok,metodo,"
         "productos_tienda(id,titulo,categoria,unidades_paquete,tienda_id,excluido,"
         "tiendas(cobra_impuesto),precios_tienda(precio,envio,fecha)),"
         "amazon_productos(*)"), "order": "producto_tienda_id.asc"})
@@ -247,6 +272,8 @@ def cmd_keepa(db: DB, maximo: int) -> None:
         if not res.pasa:
             continue
         riesgos = list(res.riesgos)
+        if f.get("metodo") == "marca_mpn":
+            riesgos.append("pareado por numero de parte (confirmar que es el mismo)")
         if f.get("paquete_ok") is None and "paquete dudoso" not in riesgos:
             riesgos.append("paquete dudoso")
         db.upsert("ganadores", {

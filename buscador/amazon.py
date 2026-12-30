@@ -74,6 +74,25 @@ class SPAPI:
                     salida.setdefault(u.lstrip("0"), []).append(datos)
         return salida
 
+    def buscar_por_mpn(self, marca: str, mpn: str) -> list[dict]:
+        """Busca por marca + numero de parte. Solo acepta items cuyo numero de
+        parte o modelo coincide exacto (sin espacios ni guiones), o cuyo titulo lo trae."""
+        j = self._call("GET", "/catalog/2022-04-01/items", pausa=0.5, params={
+            "keywords": mpn, "brandNames": marca, "marketplaceIds": config.MARKETPLACE_ID,
+            "includedData": "summaries,attributes,salesRanks,identifiers", "pageSize": 5,
+        })
+        limpio = _normalizar_parte(mpn)
+        salida = []
+        for it in j.get("items", []):
+            attrs = it.get("attributes", {}) or {}
+            partes = [v.get("value") for k in ("part_number", "model_number")
+                      for v in (attrs.get(k) or []) if isinstance(v, dict)]
+            titulo = ((it.get("summaries") or [{}])[0].get("itemName") or "")
+            if any(_normalizar_parte(p) == limpio for p in partes if p) or \
+                    limpio in _normalizar_parte(titulo):
+                salida.append(_resumen_catalogo(it))
+        return salida
+
     # ----------------------------------------------------------- precios
     def ofertas(self, asin: str) -> dict:
         j = self._call("GET", f"/products/pricing/v0/items/{asin}/offers", pausa=2.1, params={
@@ -127,6 +146,11 @@ class SPAPI:
             "asin": asin, "sellerId": config.SELLER_ID,
             "marketplaceIds": config.MARKETPLACE_ID, "conditionType": "new_new"})
         return "solicitar" if j.get("restrictions") else "si"
+
+
+def _normalizar_parte(v: str) -> str:
+    import re
+    return re.sub(r"[^a-z0-9]", "", str(v).lower())
 
 
 def _resumen_ofertas(p: dict) -> dict:
